@@ -13,6 +13,9 @@
         "security/ir.model.access.csv",
         "views/demo_views.xml",
     ],
+    "images": [
+        "static/description/cover.png",
+    ],
     "assets": {
         "web.assets_backend": [
             "smart_many2one/static/src/fields/smart_many2one.js",
