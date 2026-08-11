@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="view_smart_many2one_demo_list" model="ir.ui.view">
+        <field name="name">smart.many2one.demo.list</field>
+        <field name="model">smart.many2one.demo</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="company_id"/>
+                <field name="department_id"/>
+                <field name="employee_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_smart_many2one_demo_form" model="ir.ui.view">
+        <field name="name">smart.many2one.demo.form</field>
+        <field name="model">smart.many2one.demo</field>
+        <field name="arch" type="xml">
+            <form string="Smart Many2one Demo">
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1>
+                            <field name="name"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Business Criteria">
+                            <field name="company_id"/>
+                            <field name="department_id" domain="[('company_id', 'in', [False, company_id])]"/>
+                        </group>
+                        <group string="Enforced Selection">
+                            <field name="employee_id" widget="smart_many2one"/>
+                        </group>
+                    </group>
+                    <group string="Policy Comparison">
+                        <field name="warning_employee_id" widget="smart_many2one"/>
+                        <field name="kept_employee_id" widget="smart_many2one"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_smart_many2one_demo" model="ir.actions.act_window">
+        <field name="name">Smart Many2one Demo</field>
+        <field name="res_model">smart.many2one.demo</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_smart_fields_root" name="Smart Fields" sequence="90"/>
+    <menuitem
+        id="menu_smart_many2one_demo"
+        name="Smart Many2one"
+        parent="menu_smart_fields_root"
+        action="action_smart_many2one_demo"
+        sequence="10"
+    />
+</odoo>
