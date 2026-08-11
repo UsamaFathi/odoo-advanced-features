@@ -1,0 +1,1 @@
+# odoo-advanced-faetures
