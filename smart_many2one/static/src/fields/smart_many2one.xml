@@ -1,20 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
-    <t
-        t-name="smart_many2one.SmartMany2OneField"
-        t-inherit="web.Many2OneField"
-        t-inherit-mode="primary"
-    >
-        <xpath expr="//Many2XAutocomplete" position="attributes">
+    <t t-name="smart_many2one.SmartMany2OneField"
+       t-inherit="web.Many2OneField" t-inherit-mode="primary">
+        <xpath expr="//Many2One" position="attributes">
             <attribute name="t-key">smart.revision</attribute>
         </xpath>
-        <xpath expr="//div[hasclass('o_field_many2one_extra')]" position="after">
-            <div
-                t-if="smart.warning"
-                class="o_smart_many2one_warning text-warning small mt-1"
-                role="status"
-                aria-live="polite"
-            >
+        <xpath expr="//Many2One" position="after">
+            <span class="o_smart_many2one_state d-none"
+                  t-att-data-smart-domain-revision="smart.revision"/>
+            <div t-if="smart.warning"
+                 class="o_smart_many2one_warning text-warning small mt-1"
+                 role="status" aria-live="polite">
                 <i class="fa fa-exclamation-triangle me-1" aria-hidden="true"/>
                 <t t-esc="smartWarningMessage"/>
             </div>

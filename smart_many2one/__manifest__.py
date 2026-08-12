@@ -1,7 +1,7 @@
 {
     "name": "Smart Many2one",
     "summary": "Reusable dynamic domains and optional server enforcement for Many2one fields",
-    "version": "18.0.1.0.0",
+    "version": "19.0.1.0.0",
     "category": "Technical",
     "author": "Usama Fathi",
     "license": "LGPL-3",

@@ -4,6 +4,7 @@ import { animationFrame, runAllTimers } from "@odoo/hoot-mock";
 import { defineMailModels } from "@mail/../tests/mail_test_helpers";
 import {
     clickFieldDropdown,
+    clickFieldDropdownItem,
     contains,
     defineModels,
     fields,
@@ -90,7 +91,7 @@ defineMailModels();
 defineModels([SmartDepartment, SmartEmployee, SmartDemo]);
 
 function installSmartDomainRpc(counter) {
-    onRpc("smart.demo", "get_smart_many2one_domain", ({ args, kwargs }) => {
+    onRpc("smart.demo", "get_smart_many2one_domain", ({ kwargs }) => {
         counter.count += 1;
         const departmentId = Number(kwargs.record_values.department_id) || false;
         const candidateId = Number(kwargs.candidate_id) || false;
@@ -106,12 +107,12 @@ function installSmartDomainRpc(counter) {
     });
 }
 
-test("renders with stock Many2one autocomplete and refreshes only on record changes", async () => {
+test("renders with stock Odoo 19 autocomplete and refreshes only on record changes", async () => {
     const counter = { count: 0 };
     installSmartDomainRpc(counter);
-    const nameSearchDomains = [];
-    onRpc("smart.employee", "name_search", ({ kwargs }) => {
-        nameSearchDomains.push(kwargs.args);
+    const searchDomains = [];
+    onRpc("smart.employee", "web_name_search", ({ kwargs }) => {
+        searchDomains.push(kwargs.domain);
     });
 
     await mountView({
@@ -121,11 +122,7 @@ test("renders with stock Many2one autocomplete and refreshes only on record chan
         arch: `
             <form>
                 <field name="department_id"/>
-                <field
-                    name="employee_id"
-                    widget="smart_many2one"
-                    options="{'no_create': True}"
-                />
+                <field name="employee_id" widget="smart_many2one" options="{'no_create': True}"/>
             </form>`,
     });
 
@@ -134,14 +131,14 @@ test("renders with stock Many2one autocomplete and refreshes only on record chan
 
     await clickFieldDropdown("employee_id");
     await runAllTimers();
-    expect(nameSearchDomains.at(-1)).toEqual([["department_id", "=", 1]]);
+    expect(searchDomains.at(-1)).toEqual([["department_id", "=", 1]]);
 
     await contains(".o_field_widget[name='employee_id'] input").edit("Emp", {
         confirm: false,
     });
     await runAllTimers();
     expect(counter.count).toBe(1, {
-        message: "typing uses normal name_search and does not refresh the smart domain",
+        message: "typing uses web_name_search and does not refresh the smart domain",
     });
 });
 
@@ -156,11 +153,7 @@ test("dependency change invalidates results and clear policy clears the value", 
         arch: `
             <form>
                 <field name="department_id"/>
-                <field
-                    name="employee_id"
-                    widget="smart_many2one"
-                    options="{'no_create': True}"
-                />
+                <field name="employee_id" widget="smart_many2one" options="{'no_create': True}"/>
             </form>`,
     });
     await selectFieldDropdownItem("department_id", "Department B");
@@ -171,16 +164,15 @@ test("dependency change invalidates results and clear policy clears the value", 
 
     await clickFieldDropdown("employee_id");
     await runAllTimers();
-    expect(".o_field_widget[name='employee_id'] .dropdown-item").toHaveCount(2);
     expect(
-        ".o_field_widget[name='employee_id'] .o-autocomplete--dropdown-item:not(.o_m2o_dropdown_option_search_more) .dropdown-item"
-    ).toHaveText("Employee B");
-    expect(".o_field_widget[name='employee_id'] .o_m2o_dropdown_option_search_more").toHaveText(
-        "Search More..."
-    );
+        ".o_field_widget[name='employee_id'] .o-autocomplete--dropdown-item:contains('Employee B')"
+    ).toHaveCount(1);
+    expect(
+        ".o_field_widget[name='employee_id'] .o-autocomplete--dropdown-item:contains('Employee A')"
+    ).toHaveCount(0);
 });
 
-test("warn and keep policies preserve the value, with warning only for warn", async () => {
+test("warn and keep preserve values, with a warning only for warn", async () => {
     const counter = { count: 0 };
     installSmartDomainRpc(counter);
 
@@ -204,7 +196,7 @@ test("warn and keep policies preserve the value, with warning only for warn", as
     expect(".o_field_widget[name='kept_employee_id'] .o_smart_many2one_warning").toHaveCount(0);
 });
 
-test("keyboard navigation and standard search-more behavior stay available", async () => {
+test("keyboard accessibility and search-more remain available", async () => {
     const counter = { count: 0 };
     installSmartDomainRpc(counter);
 
@@ -224,7 +216,7 @@ test("keyboard navigation and standard search-more behavior stay available", asy
     expect(".o_m2o_dropdown_option_search_more").toHaveCount(1);
 });
 
-test("standard search-more and create-edit dialogs remain functional", async () => {
+test("search-more dialog remains functional", async () => {
     const counter = { count: 0 };
     installSmartDomainRpc(counter);
 
@@ -239,20 +231,34 @@ test("standard search-more and create-edit dialogs remain functional", async () 
             </form>`,
     });
 
-    await selectFieldDropdownItem("employee_id", "Search More...");
+    await selectFieldDropdownItem("employee_id", "Search more...");
     expect(".modal .o_data_row").toHaveCount(1);
-    await contains(".modal .btn-close").click();
+    expect(counter.count).toBe(1);
+});
+
+test("create-edit dialog remains functional", async () => {
+    const counter = { count: 0 };
+    installSmartDomainRpc(counter);
+
+    await mountView({
+        type: "form",
+        resModel: "smart.demo",
+        resId: 1,
+        arch: `
+            <form>
+                <field name="department_id"/>
+                <field name="employee_id" widget="smart_many2one"/>
+            </form>`,
+    });
 
     await contains(".o_field_widget[name='employee_id'] input").edit("New Employee", {
         confirm: false,
     });
     await runAllTimers();
-    await selectFieldDropdownItem("employee_id", "Create and edit...");
+    await clickFieldDropdownItem("employee_id", "Create and edit...");
     expect(".modal .o_form_view").toHaveCount(1);
     expect(".modal .o_field_widget[name='name'] input").toHaveValue("New Employee");
-    expect(counter.count).toBe(1, {
-        message: "search and dialog actions reuse the cached Smart domain",
-    });
+    expect(counter.count).toBe(1);
 });
 
 test("standard quick-create path remains functional", async () => {

@@ -9,7 +9,7 @@ class Base(models.AbstractModel):
 
     @api.model
     def _get_view_field_attributes(self):
-        """Include SmartMany2one metadata in Odoo's view-loading payload."""
+        """Include SmartMany2one metadata in Odoo 19's view payload."""
         return super()._get_view_field_attributes() + [
             "smart_many2one",
             "dynamic_domain",
@@ -46,8 +46,6 @@ class Base(models.AbstractModel):
         smart_fields = self._get_enforced_smart_many2one_fields()
         if not smart_fields:
             return super().create(vals_list)
-        # Keep validation atomic even when an in-process caller catches the
-        # ValidationError and continues using the surrounding transaction.
         with self.env.cr.savepoint():
             records = super().create(vals_list)
             records._validate_smart_many2one_fields(smart_fields)
@@ -70,11 +68,7 @@ class Base(models.AbstractModel):
         record_id=False,
         candidate_id=False,
     ):
-        """Return one field's configured domain without arbitrary dispatch.
-
-        The client supplies values only for the field's declared dependencies.
-        The configured method name never crosses the RPC boundary.
-        """
+        """Evaluate only one configured SmartMany2one field."""
         field = self._fields.get(field_name)
         if not isinstance(field, SmartMany2one):
             raise ValidationError(
@@ -92,7 +86,7 @@ class Base(models.AbstractModel):
                     fields=", ".join(sorted(unexpected)),
                 )
             )
-        self.check_field_access_rights("read", record_values.keys())
+        self.check_field_access_rights("read", list(record_values))
 
         origin = self.browse()
         if record_id:

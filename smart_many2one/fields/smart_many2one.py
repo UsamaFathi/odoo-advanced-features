@@ -2,17 +2,16 @@ import ast
 
 from odoo import _
 from odoo.exceptions import ValidationError
-from odoo.fields import Many2one, SENTINEL, determine
-from odoo.osv import expression
+from odoo.fields import Domain, Many2one
 from odoo.tools.safe_eval import safe_eval
 
 
 class SmartMany2one(Many2one):
-    """A native Many2one with an explicit, record-aware business domain.
+    """A native Odoo 19 Many2one with a record-aware business domain.
 
-    The class intentionally inherits ``type = "many2one"``.  Odoo's ORM and
-    web relational model both have type-specific Many2one branches, so changing
-    the type string from an addon would break otherwise standard behavior.
+    The class intentionally inherits ``type = "many2one"``. Odoo 19's ORM,
+    domain engine, model loader, and relational web model all contain
+    Many2one-specific branches, so a new type string is not addon-safe.
     """
 
     dynamic_domain = None
@@ -22,28 +21,8 @@ class SmartMany2one(Many2one):
 
     _INVALID_VALUE_POLICIES = frozenset({"clear", "warn", "keep"})
 
-    def __init__(
-        self,
-        comodel_name=SENTINEL,
-        string=SENTINEL,
-        dynamic_domain=SENTINEL,
-        domain_depends=SENTINEL,
-        invalid_value=SENTINEL,
-        enforce_domain=SENTINEL,
-        **kwargs,
-    ):
-        super().__init__(
-            comodel_name=comodel_name,
-            string=string,
-            dynamic_domain=dynamic_domain,
-            domain_depends=domain_depends,
-            invalid_value=invalid_value,
-            enforce_domain=enforce_domain,
-            **kwargs,
-        )
-
-    def _setup_attrs(self, model_class, name):
-        super()._setup_attrs(model_class, name)
+    def _setup_attrs__(self, model_class, name):
+        super()._setup_attrs__(model_class, name)
         self.domain_depends = tuple(self.domain_depends or ())
         self.enforce_domain = bool(self.enforce_domain)
 
@@ -59,7 +38,10 @@ class SmartMany2one(Many2one):
                 f"Field {model_class._name}.{name} dynamic_domain must be a "
                 "method name, a callable, or None"
             )
-        if not all(isinstance(dependency, str) and dependency for dependency in self.domain_depends):
+        if not all(
+            isinstance(dependency, str) and dependency
+            for dependency in self.domain_depends
+        ):
             raise TypeError(
                 f"Field {model_class._name}.{name} domain_depends must contain "
                 "non-empty field names"
@@ -116,12 +98,7 @@ class SmartMany2one(Many2one):
         return value
 
     def _get_domain_eval_context(self, record, domain):
-        """Build the small context used by string-valued standard domains.
-
-        Static domains are trusted server declarations, but their field values
-        normally come from the browser eval context.  Resolve only actual names
-        referenced by the expression rather than reading every model field.
-        """
+        """Build the limited context used by string-valued static domains."""
         eval_context = {
             "context": dict(record.env.context),
             "uid": record.env.uid,
@@ -134,7 +111,11 @@ class SmartMany2one(Many2one):
             parsed_domain = ast.parse(domain, mode="eval")
         except (SyntaxError, TypeError) as error:
             raise ValidationError(
-                _("The static domain configured on %(field)s is invalid: %(error)s", field=self, error=error)
+                _(
+                    "The static domain configured on %(field)s is invalid: %(error)s",
+                    field=self,
+                    error=error,
+                )
             ) from error
 
         names = {node.id for node in ast.walk(parsed_domain) if isinstance(node, ast.Name)}
@@ -145,16 +126,9 @@ class SmartMany2one(Many2one):
     def _normalize_domain(self, domain, label):
         if domain in (None, False):
             return []
-        if not isinstance(domain, (list, tuple)):
-            raise ValidationError(
-                _(
-                    "The %(label)s for %(field)s must return a list or tuple domain.",
-                    label=label,
-                    field=self,
-                )
-            )
         try:
-            normalized = expression.AND([domain])
+            normalized = Domain(domain)
+            return [] if normalized.is_true() else list(normalized)
         except (AssertionError, TypeError, ValueError) as error:
             raise ValidationError(
                 _(
@@ -164,7 +138,6 @@ class SmartMany2one(Many2one):
                     error=error,
                 )
             ) from error
-        return [] if normalized == [expression.TRUE_LEAF] else normalized
 
     def get_static_domain(self, record):
         """Return the standard Many2one domain evaluated for ``record``."""
@@ -181,7 +154,10 @@ class SmartMany2one(Many2one):
         record.ensure_one()
         if not self.dynamic_domain:
             return []
-        domain = determine(self.dynamic_domain, record)
+        if isinstance(self.dynamic_domain, str):
+            domain = getattr(record, self.dynamic_domain)()
+        else:
+            domain = self.dynamic_domain(record)
         return self._normalize_domain(domain, "dynamic domain")
 
     def _get_company_domain(self, record):
@@ -201,19 +177,14 @@ class SmartMany2one(Many2one):
         return comodel._check_company_domain(companies)
 
     def get_effective_domain(self, record):
-        """Return static AND dynamic AND native check-company domains.
-
-        ACLs and record rules are deliberately not embedded in this returned
-        value.  They are applied by the normal ``search``/``name_search`` call.
-        """
+        """Return static AND dynamic AND native check-company domains."""
         record.ensure_one()
         domains = [
             self.get_static_domain(record),
             self.get_dynamic_domain(record),
             self._get_company_domain(record),
         ]
-        domains = [domain for domain in domains if domain]
-        return expression.AND(domains) if domains else []
+        return list(Domain.AND(domain for domain in domains if domain))
 
     def is_value_allowed(self, record, value):
         """Check ``value`` through a normal comodel search under current ACLs."""
@@ -221,7 +192,7 @@ class SmartMany2one(Many2one):
         value_id = self.convert_to_write(value, record)
         if not value_id:
             return True
-        domain = expression.AND(
-            [self.get_effective_domain(record), [("id", "=", value_id)]]
+        domain = Domain.AND(
+            [self.get_effective_domain(record), Domain("id", "=", value_id)]
         )
         return bool(record.env[self.comodel_name].search(domain, limit=1))

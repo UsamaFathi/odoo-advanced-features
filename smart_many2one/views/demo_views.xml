@@ -21,9 +21,7 @@
                 <sheet>
                     <div class="oe_title">
                         <label for="name"/>
-                        <h1>
-                            <field name="name"/>
-                        </h1>
+                        <h1><field name="name"/></h1>
                     </div>
                     <group>
                         <group string="Business Criteria">
@@ -50,11 +48,6 @@
     </record>
 
     <menuitem id="menu_smart_fields_root" name="Smart Fields" sequence="90"/>
-    <menuitem
-        id="menu_smart_many2one_demo"
-        name="Smart Many2one"
-        parent="menu_smart_fields_root"
-        action="action_smart_many2one_demo"
-        sequence="10"
-    />
+    <menuitem id="menu_smart_many2one_demo" name="Smart Many2one"
+              parent="menu_smart_fields_root" action="action_smart_many2one_demo" sequence="10"/>
 </odoo>

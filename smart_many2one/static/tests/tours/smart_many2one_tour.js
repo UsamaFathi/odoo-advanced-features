@@ -1,7 +1,7 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
-import { stepUtils } from "@web_tour/tour_service/tour_utils";
+import { stepUtils } from "@web_tour/tour_utils";
 
 
 registry.category("web_tour.tours").add("smart_many2one_form_tour", {
@@ -27,6 +27,11 @@ registry.category("web_tour.tours").add("smart_many2one_form_tour", {
             content: "Choose the first department",
             trigger: ".o-autocomplete--dropdown-item:contains('Tour Department A')",
             run: "click",
+        },
+        {
+            content: "Wait for the dependency-driven domain refresh",
+            trigger:
+                ".o_field_widget[name='employee_id'] .o_smart_many2one_state[data-smart-domain-revision='2']:not(:visible)",
         },
         {
             content: "Search through the real Smart Many2one widget",
@@ -63,7 +68,7 @@ registry.category("web_tour.tours").add("smart_many2one_form_tour", {
             run() {
                 const menu = this.anchor.closest(".o-autocomplete--dropdown-menu");
                 if (menu.textContent.includes("Tour Employee A")) {
-                    throw new Error("The stale Employee A autocomplete result was not invalidated");
+                    throw new Error("The stale Employee A result was not invalidated");
                 }
                 this.anchor.click();
             },

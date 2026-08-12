@@ -39,7 +39,7 @@ class TestSmartMany2oneFrontend(HttpCase):
             result = ((result << 5) - result + ord(character)) & 0xFFFFFFFF
         return f"{result:08x}"
 
-    def test_smart_many2one_frontend(self):
+    def test_smart_many2one_frontend_unit_suite(self):
         suite_id = self._hoot_hash("@smart_many2one/smart_many2one")
         self.browser_js(
             "/web/tests"
