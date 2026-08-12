@@ -65,3 +65,41 @@ class TestSmartMany2oneFrontend(HttpCase):
         )
         self.assertTrue(record)
         self.assertEqual(record.department_id, self.tour_department_b)
+
+    def test_module_description_in_odoo_apps(self):
+        module = self.env["ir.module.module"].search([
+            ("name", "=", "smart_many2one"),
+        ], limit=1)
+        self.assertTrue(module)
+        description = module.description_html
+        self.assertIn('id="smart-many2one-description"', description)
+        self.assertIn(
+            'src="/smart_many2one/static/description/cover.png"',
+            description,
+        )
+        self.assertNotIn("<style", description.lower())
+
+        self.browser_js(
+            f"/odoo/action-base.open_module_tree/{module.id}",
+            """
+            const root = document.querySelector("#smart-many2one-description");
+            const field = root?.closest(".o_field_html");
+            const cover = root?.querySelector('img[src$="cover.png"]');
+            if (!root || !field) {
+                throw new Error("Smart Many2one description is missing from the Apps form");
+            }
+            if (!cover?.complete || !cover.naturalWidth) {
+                throw new Error("Smart Many2one cover did not load");
+            }
+            if (root.getBoundingClientRect().width > field.getBoundingClientRect().width + 2) {
+                throw new Error("Smart Many2one description overflows the Odoo HTML field");
+            }
+            if (root.scrollWidth > root.clientWidth + 2) {
+                throw new Error("Smart Many2one description has horizontal overflow");
+            }
+            console.log("test successful");
+            """,
+            "document.querySelector('#smart-many2one-description img[src$=\"cover.png\"]')?.complete === true",
+            login="admin",
+            timeout=120,
+        )
