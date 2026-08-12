@@ -1,9 +1,9 @@
-Smart Many2one for Odoo 18
+Smart Many2one for Odoo 17
 ==========================
 
-``SmartMany2one`` is a native ``fields.Many2one`` subclass. It adds a
-record-aware dynamic domain, explicit domain dependencies, an invalid-value
-policy, and optional server-side business-domain enforcement.
+``SmartMany2one`` is a native ``fields.Many2one`` subclass for Odoo 17. It
+adds a record-aware dynamic domain, explicit domain dependencies, an
+invalid-value policy, and optional server-side business-domain enforcement.
 
 Python declaration::
 

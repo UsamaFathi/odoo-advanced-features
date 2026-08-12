@@ -2,16 +2,16 @@ import ast
 
 from odoo import _
 from odoo.exceptions import ValidationError
-from odoo.fields import Many2one, SENTINEL, determine
+from odoo.fields import Default, Many2one, determine
 from odoo.osv import expression
 from odoo.tools.safe_eval import safe_eval
 
 
 class SmartMany2one(Many2one):
-    """A native Many2one with an explicit, record-aware business domain.
+    """A native Odoo 17 Many2one with a record-aware business domain.
 
-    The class intentionally inherits ``type = "many2one"``.  Odoo's ORM and
-    web relational model both have type-specific Many2one branches, so changing
+    The class intentionally inherits ``type = "many2one"``. Odoo 17's ORM
+    and relational web model contain Many2one-specific branches, so changing
     the type string from an addon would break otherwise standard behavior.
     """
 
@@ -24,12 +24,12 @@ class SmartMany2one(Many2one):
 
     def __init__(
         self,
-        comodel_name=SENTINEL,
-        string=SENTINEL,
-        dynamic_domain=SENTINEL,
-        domain_depends=SENTINEL,
-        invalid_value=SENTINEL,
-        enforce_domain=SENTINEL,
+        comodel_name=Default,
+        string=Default,
+        dynamic_domain=Default,
+        domain_depends=Default,
+        invalid_value=Default,
+        enforce_domain=Default,
         **kwargs,
     ):
         super().__init__(
@@ -59,7 +59,10 @@ class SmartMany2one(Many2one):
                 f"Field {model_class._name}.{name} dynamic_domain must be a "
                 "method name, a callable, or None"
             )
-        if not all(isinstance(dependency, str) and dependency for dependency in self.domain_depends):
+        if not all(
+            isinstance(dependency, str) and dependency
+            for dependency in self.domain_depends
+        ):
             raise TypeError(
                 f"Field {model_class._name}.{name} domain_depends must contain "
                 "non-empty field names"
@@ -116,12 +119,7 @@ class SmartMany2one(Many2one):
         return value
 
     def _get_domain_eval_context(self, record, domain):
-        """Build the small context used by string-valued standard domains.
-
-        Static domains are trusted server declarations, but their field values
-        normally come from the browser eval context.  Resolve only actual names
-        referenced by the expression rather than reading every model field.
-        """
+        """Build the small context used by string-valued standard domains."""
         eval_context = {
             "context": dict(record.env.context),
             "uid": record.env.uid,
@@ -134,7 +132,11 @@ class SmartMany2one(Many2one):
             parsed_domain = ast.parse(domain, mode="eval")
         except (SyntaxError, TypeError) as error:
             raise ValidationError(
-                _("The static domain configured on %(field)s is invalid: %(error)s", field=self, error=error)
+                _(
+                    "The static domain configured on %(field)s is invalid: %(error)s",
+                    field=self,
+                    error=error,
+                )
             ) from error
 
         names = {node.id for node in ast.walk(parsed_domain) if isinstance(node, ast.Name)}
@@ -201,11 +203,7 @@ class SmartMany2one(Many2one):
         return comodel._check_company_domain(companies)
 
     def get_effective_domain(self, record):
-        """Return static AND dynamic AND native check-company domains.
-
-        ACLs and record rules are deliberately not embedded in this returned
-        value.  They are applied by the normal ``search``/``name_search`` call.
-        """
+        """Return static AND dynamic AND native check-company domains."""
         record.ensure_one()
         domains = [
             self.get_static_domain(record),

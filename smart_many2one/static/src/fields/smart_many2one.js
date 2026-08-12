@@ -30,8 +30,6 @@ export class SmartMany2OneField extends Many2OneField {
             const config = record.fields[this.props.name];
             const dependencyValues = {};
             for (const dependency of config.domain_depends || []) {
-                // Read record.data so the observer is subscribed to the field,
-                // while sending the already server-shaped eval-context value.
                 if (dependency in record.data) {
                     void record.data[dependency];
                     dependencyValues[dependency] = record.evalContext[dependency] ?? false;
@@ -98,9 +96,6 @@ export class SmartMany2OneField extends Many2OneField {
                 }
             }
 
-            // Remount autocomplete after policy handling.  A real form update
-            // can await onchange; remounting before it resolves would preserve
-            // the stale display name even though record.data was cleared.
             this.smart.revision += 1;
         } catch (error) {
             if (request !== this.smartRequest) {

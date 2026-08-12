@@ -5,7 +5,7 @@ import { stepUtils } from "@web_tour/tour_service/tour_utils";
 
 
 registry.category("web_tour.tours").add("smart_many2one_form_tour", {
-    url: "/odoo",
+    url: "/web",
     steps: () => [
         stepUtils.showAppsMenuItem(),
         {
@@ -21,7 +21,7 @@ registry.category("web_tour.tours").add("smart_many2one_form_tour", {
         {
             content: "Set the first dependency value",
             trigger: ".o_field_widget[name='department_id'] input",
-            run: "edit Tour Department A",
+            run: "text Tour Department A",
         },
         {
             content: "Choose the first department",
@@ -29,9 +29,14 @@ registry.category("web_tour.tours").add("smart_many2one_form_tour", {
             run: "click",
         },
         {
+            content: "Wait for the dependency-driven domain refresh",
+            trigger:
+                ".o_field_widget[name='employee_id'] .o_field_many2one_selection[data-smart-domain-revision='2']",
+        },
+        {
             content: "Search through the real Smart Many2one widget",
             trigger: ".o_field_widget[name='employee_id'] input",
-            run: "edit Tour Employee",
+            run: "text Tour Employee",
         },
         {
             content: "The first dynamic domain exposes Employee A",
@@ -40,12 +45,12 @@ registry.category("web_tour.tours").add("smart_many2one_form_tour", {
         },
         {
             content: "The selected employee is displayed",
-            trigger: ".o_field_widget[name='employee_id'] input:value('Tour Employee A')",
+            trigger: ".o_field_widget[name='employee_id'] input:propValue('Tour Employee A')",
         },
         {
             content: "Change the declared dependency",
             trigger: ".o_field_widget[name='department_id'] input",
-            run: "edit Tour Department B",
+            run: "text Tour Department B",
         },
         {
             content: "Choose the second department",
@@ -54,18 +59,18 @@ registry.category("web_tour.tours").add("smart_many2one_form_tour", {
         },
         {
             content: "The clear policy removes the stale Employee A value",
-            trigger: ".o_field_widget[name='employee_id'] input:empty",
-            run: "edit Tour Employee",
+            trigger: ".o_field_widget[name='employee_id'] input:propValue('')",
+            run: "text Tour Employee",
         },
         {
             content: "The refreshed domain exposes Employee B only",
             trigger: ".o-autocomplete--dropdown-item:contains('Tour Employee B')",
             run() {
-                const menu = this.anchor.closest(".o-autocomplete--dropdown-menu");
+                const menu = this.$anchor[0].closest(".o-autocomplete--dropdown-menu");
                 if (menu.textContent.includes("Tour Employee A")) {
-                    throw new Error("The stale Employee A autocomplete result was not invalidated");
+                    throw new Error("The stale Employee A result was not invalidated");
                 }
-                this.anchor.click();
+                this.$anchor[0].click();
             },
         },
         {

@@ -1,10 +1,6 @@
 from odoo.tests import HttpCase, tagged
 
 
-def _hoot_error_checker(message):
-    return "[HOOT]" not in message
-
-
 @tagged("post_install", "-at_install")
 class TestSmartMany2oneFrontend(HttpCase):
     @classmethod
@@ -32,29 +28,9 @@ class TestSmartMany2oneFrontend(HttpCase):
             ]
         )
 
-    @staticmethod
-    def _hoot_hash(value):
-        result = 0
-        for character in value:
-            result = ((result << 5) - result + ord(character)) & 0xFFFFFFFF
-        return f"{result:08x}"
-
-    def test_smart_many2one_frontend(self):
-        suite_id = self._hoot_hash("@smart_many2one/smart_many2one")
-        self.browser_js(
-            "/web/tests"
-            f"?headless&loglevel=2&preset=desktop&timeout=15000&id={suite_id}",
-            "",
-            "",
-            login="admin",
-            timeout=300,
-            success_signal="[HOOT] Test suite succeeded",
-            error_checker=_hoot_error_checker,
-        )
-
     def test_smart_many2one_real_form_tour(self):
         self.start_tour(
-            "/odoo",
+            "/web",
             "smart_many2one_form_tour",
             login="admin",
             timeout=180,

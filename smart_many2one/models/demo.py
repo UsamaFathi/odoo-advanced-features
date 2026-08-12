@@ -25,7 +25,7 @@ class SmartMany2oneDemo(models.Model):
         invalid_value="clear",
         enforce_domain=True,
         check_company=True,
-        help="Clears an invalid value in the form and rejects invalid server-side assignments.",
+        help="Clears invalid form values and rejects invalid server assignments.",
     )
     warning_employee_id = fields.SmartMany2one(
         "hr.employee",
@@ -36,7 +36,7 @@ class SmartMany2oneDemo(models.Model):
         invalid_value="warn",
         enforce_domain=False,
         check_company=True,
-        help="Keeps an invalid value and shows a compact client-side warning.",
+        help="Keeps an invalid value and shows a compact warning.",
     )
     kept_employee_id = fields.SmartMany2one(
         "hr.employee",
@@ -47,7 +47,7 @@ class SmartMany2oneDemo(models.Model):
         invalid_value="keep",
         enforce_domain=False,
         check_company=True,
-        help="Uses the domain for suggestions but keeps an already selected value.",
+        help="Filters suggestions while retaining an existing selection.",
     )
 
     def _get_employee_domain(self):

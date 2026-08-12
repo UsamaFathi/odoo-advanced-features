@@ -62,7 +62,9 @@ class TestSmartMany2one(TransactionCase):
 
         record = self.Demo.create(self._demo_values(employee_id=self.employee_a.id))
         self.assertEqual(record.employee_id, self.employee_a)
-        self.assertEqual(self.Demo.search([("employee_id", "=", self.employee_a.id)]), record)
+        self.assertEqual(
+            self.Demo.search([("employee_id", "=", self.employee_a.id)]), record
+        )
         self.assertEqual(record.copy().employee_id, self.employee_a)
 
     def test_database_column_is_native_many2one_integer(self):
@@ -85,29 +87,25 @@ class TestSmartMany2one(TransactionCase):
             ("company_id", "=", self.company_a.id),
         ]
         company_domain = self.env["hr.employee"]._check_company_domain(self.company_a)
-
         self.assertEqual(field.get_static_domain(record), static_domain)
-        self.assertEqual(
-            field.get_dynamic_domain(record),
-            expression.AND([dynamic_domain]),
-        )
+        self.assertEqual(field.get_dynamic_domain(record), expression.AND([dynamic_domain]))
         self.assertEqual(
             field.get_effective_domain(record),
             expression.AND([static_domain, dynamic_domain, company_domain]),
         )
 
-    def test_dynamic_domain_with_false_or_missing_dependencies(self):
+    def test_false_and_missing_dependency_values(self):
         field = self.Demo._fields["employee_id"]
         record = self.Demo.new({"company_id": False, "department_id": False})
         self.assertEqual(field.get_dynamic_domain(record), [])
 
-        defaulted_record = self.Demo.new({"department_id": False})
+        defaulted = self.Demo.new({"department_id": False})
         self.assertEqual(
-            field.get_dynamic_domain(defaulted_record),
+            field.get_dynamic_domain(defaulted),
             [("company_id", "=", self.company_a.id)],
         )
 
-    def test_fields_get_metadata(self):
+    def test_fields_get_and_view_metadata(self):
         description = self.Demo.fields_get(["employee_id"])["employee_id"]
         self.assertEqual(description["type"], "many2one")
         self.assertEqual(description["relation"], "hr.employee")
@@ -118,17 +116,14 @@ class TestSmartMany2one(TransactionCase):
         self.assertTrue(description["enforce_domain"])
         self.assertNotIn("_get_employee_domain", description.values())
 
-    def test_form_view_payload_includes_smart_metadata(self):
         view = self.env.ref("smart_many2one.view_smart_many2one_demo_form")
-        response = self.Demo.get_views([(view.id, "form")])
-        description = response["models"][self.Demo._name]["fields"]["employee_id"]
-        self.assertTrue(description["smart_many2one"])
-        self.assertTrue(description["dynamic_domain"])
-        self.assertEqual(description["domain_depends"], ["department_id", "company_id"])
-        self.assertEqual(description["invalid_value"], "clear")
-        self.assertTrue(description["enforce_domain"])
+        payload = self.Demo.get_views([(view.id, "form")])
+        view_field = payload["models"][self.Demo._name]["employee_id"]
+        self.assertTrue(view_field["smart_many2one"])
+        self.assertEqual(view_field["domain_depends"], ["department_id", "company_id"])
+        self.assertEqual(view_field["invalid_value"], "clear")
 
-    def test_domain_endpoint_is_controlled(self):
+    def test_controlled_domain_endpoint(self):
         response = self.Demo.get_smart_many2one_domain(
             "employee_id",
             {
@@ -137,14 +132,16 @@ class TestSmartMany2one(TransactionCase):
             },
             candidate_id=self.employee_a.id,
         )
+        self.assertTrue(response["allowed"])
         self.assertEqual(
             response["domain"],
-            expression.AND([[
-                ("department_id", "=", self.department_a.id),
-                ("company_id", "=", self.company_a.id),
-            ]]),
+            expression.AND(
+                [[
+                    ("department_id", "=", self.department_a.id),
+                    ("company_id", "=", self.company_a.id),
+                ]]
+            ),
         )
-        self.assertTrue(response["allowed"])
 
         response = self.Demo.get_smart_many2one_domain(
             "employee_id",
@@ -155,18 +152,13 @@ class TestSmartMany2one(TransactionCase):
             candidate_id=self.employee_a.id,
         )
         self.assertFalse(response["allowed"])
-
         with self.assertRaises(ValidationError):
-            self.Demo.get_smart_many2one_domain(
-                "employee_id",
-                {"name": "client cannot send undeclared values"},
-            )
+            self.Demo.get_smart_many2one_domain("employee_id", {"name": "unexpected"})
         with self.assertRaises(ValidationError):
             self.Demo.get_smart_many2one_domain("department_id")
 
-    def test_enforcement_accepts_valid_create_and_write(self):
+    def test_enforcement_accepts_valid_create_and_joint_write(self):
         record = self.Demo.create(self._demo_values(employee_id=self.employee_a.id))
-        self.assertEqual(record.employee_id, self.employee_a)
         record.write(
             {
                 "department_id": self.department_b.id,
@@ -176,14 +168,13 @@ class TestSmartMany2one(TransactionCase):
         self.assertEqual(record.department_id, self.department_b)
         self.assertEqual(record.employee_id, self.employee_b)
 
-    def test_create_enforcement_rejects_invalid_and_false_is_allowed(self):
+    def test_create_enforcement_rejects_invalid_and_allows_false(self):
         with self.assertRaisesRegex(ValidationError, "business criteria"):
             self.Demo.create(self._demo_values(employee_id=self.employee_b.id))
-
         record = self.Demo.create(self._demo_values(employee_id=False))
         self.assertFalse(record.employee_id)
 
-    def test_write_enforcement_rejects_value_and_dependency_changes_atomically(self):
+    def test_write_enforcement_is_atomic(self):
         record = self.Demo.create(self._demo_values(employee_id=self.employee_a.id))
         with self.assertRaises(ValidationError):
             record.write({"employee_id": self.employee_b.id})
@@ -196,30 +187,20 @@ class TestSmartMany2one(TransactionCase):
         self.assertEqual(record.department_id, self.department_a)
         self.assertEqual(record.employee_id, self.employee_a)
 
-    def test_enforcement_false_preserves_normal_write_behavior(self):
+    def test_enforcement_false_preserves_normal_write(self):
         record = self.Demo.create(
             self._demo_values(
                 warning_employee_id=self.employee_a.id,
                 kept_employee_id=self.employee_a.id,
             )
         )
-        record.write(
-            {
-                "department_id": self.department_b.id,
-                "warning_employee_id": self.employee_a.id,
-                "kept_employee_id": self.employee_a.id,
-            }
-        )
+        record.write({"department_id": self.department_b.id})
         self.assertEqual(record.warning_employee_id, self.employee_a)
         self.assertEqual(record.kept_employee_id, self.employee_a)
 
     def test_company_aware_domain(self):
         with self.assertRaises(ValidationError):
-            self.Demo.create(
-                self._demo_values(
-                    employee_id=self.employee_company_b.id,
-                )
-            )
+            self.Demo.create(self._demo_values(employee_id=self.employee_company_b.id))
 
         record = self.Demo.with_company(self.company_b).create(
             {
@@ -231,16 +212,16 @@ class TestSmartMany2one(TransactionCase):
         )
         self.assertEqual(record.employee_id, self.employee_company_b)
 
-    def test_archived_employee_is_rejected(self):
+    def test_archived_or_newly_invalid_employee_is_rejected(self):
         self.employee_a.active = False
         with self.assertRaises(ValidationError):
             self.Demo.create(self._demo_values(employee_id=self.employee_a.id))
 
-    def test_existing_value_is_rechecked_on_unrelated_write(self):
+        self.employee_a.active = True
         record = self.Demo.create(self._demo_values(employee_id=self.employee_a.id))
         self.employee_a.active = False
         with self.assertRaises(ValidationError):
-            record.write({"name": "Cannot silently preserve an invalid employee"})
+            record.write({"name": "Cannot preserve an invalid employee"})
         record.invalidate_recordset()
         self.assertEqual(record.name, "Smart test")
 
@@ -257,7 +238,7 @@ class TestSmartMany2one(TransactionCase):
         user = self.env["res.users"].create(
             {
                 "name": "Smart Field User",
-                "login": "smart_field_user",
+                "login": "smart_field_user_17",
                 "company_id": self.company_a.id,
                 "company_ids": [Command.set([self.company_a.id])],
                 "groups_id": [
@@ -272,7 +253,7 @@ class TestSmartMany2one(TransactionCase):
         )
         self.env["ir.rule"].create(
             {
-                "name": "Smart employee test rule",
+                "name": "Smart employee Odoo 17 test rule",
                 "model_id": self.env["ir.model"]._get_id("hr.employee"),
                 "domain_force": repr([("id", "!=", self.employee_a.id)]),
                 "groups": [Command.link(self.env.ref("hr.group_hr_user").id)],

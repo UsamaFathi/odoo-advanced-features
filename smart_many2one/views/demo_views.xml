@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
-    <record id="view_smart_many2one_demo_list" model="ir.ui.view">
-        <field name="name">smart.many2one.demo.list</field>
+    <record id="view_smart_many2one_demo_tree" model="ir.ui.view">
+        <field name="name">smart.many2one.demo.tree</field>
         <field name="model">smart.many2one.demo</field>
         <field name="arch" type="xml">
-            <list>
+            <tree>
                 <field name="name"/>
                 <field name="company_id"/>
                 <field name="department_id"/>
                 <field name="employee_id"/>
-            </list>
+            </tree>
         </field>
     </record>
 
@@ -21,9 +21,7 @@
                 <sheet>
                     <div class="oe_title">
                         <label for="name"/>
-                        <h1>
-                            <field name="name"/>
-                        </h1>
+                        <h1><field name="name"/></h1>
                     </div>
                     <group>
                         <group string="Business Criteria">
@@ -46,7 +44,7 @@
     <record id="action_smart_many2one_demo" model="ir.actions.act_window">
         <field name="name">Smart Many2one Demo</field>
         <field name="res_model">smart.many2one.demo</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">tree,form</field>
     </record>
 
     <menuitem id="menu_smart_fields_root" name="Smart Fields" sequence="90"/>

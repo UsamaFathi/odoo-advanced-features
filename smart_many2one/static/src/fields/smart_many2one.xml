@@ -5,6 +5,9 @@
         t-inherit="web.Many2OneField"
         t-inherit-mode="primary"
     >
+        <xpath expr="//div[hasclass('o_field_many2one_selection')]" position="attributes">
+            <attribute name="t-att-data-smart-domain-revision">smart.revision</attribute>
+        </xpath>
         <xpath expr="//Many2XAutocomplete" position="attributes">
             <attribute name="t-key">smart.revision</attribute>
         </xpath>
